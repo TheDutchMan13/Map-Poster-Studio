@@ -18,6 +18,7 @@ Examples:
   MapPosterStudio -c "New York" -C "USA" -lat 40.776676 -long -73.971321 -t noir -d 4mi
   MapPosterStudio -c "Paris" -C "France" -d 18000 --legacy-distance   (same framing as the original script; meters)
   MapPosterStudio --download-pbf north-america/us/arizona
+  MapPosterStudio --state Arizona -t noir                 (the whole state, framed for you)
   MapPosterStudio -c Phoenix -C USA -d 2mi -t noir --shape heart --marker "33.4484,-112.0740,Home,heart"
   MapPosterStudio -c "Sedona" -C USA -t forest --gpx hike.gpx --fit-route --border thin
   MapPosterStudio -c Phoenix -C USA -d 9mi --layers water,parks,waterways,railways --tagline "THE VALLEY OF THE SUN"
@@ -55,6 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument("--city", "-c", help="City name (used for geocoding and the poster)")
+    p.add_argument("--state", metavar="NAME",
+                   help='Poster of a whole US state ("Arizona" or "AZ"): frames the state, and '
+                        'uses (or downloads) its map file. -d, -lat/-long and --pbf still win')
     p.add_argument("--country", "-C", help="Country name")
     p.add_argument("--latitude", "-lat", dest="latitude",
                    help="Override center latitude (decimal or DMS, use with --longitude)")
@@ -209,9 +213,41 @@ def list_themes() -> None:
         print()
 
 
+
+def _apply_state(args, argv) -> bool:
+    """--state: fill in the place, framing and map file for a whole US state."""
+    from . import regions
+    name = regions.find_state(args.state)
+    if not name:
+        print(f"Error: '{args.state}' is not a US state (try Arizona or AZ)")
+        return False
+    given = {a.split("=")[0] for a in (argv if argv is not None else sys.argv[1:])
+             if a.startswith("-")}
+    fit = regions.fit_state(name, args.width, args.height)
+    args.city = args.city or name
+    args.country = args.country or "USA"
+    if not (given & {"-d", "--distance"}):
+        args.distance = f"{fit['radius_m']:.0f}m"
+    if args.latitude is None and args.longitude is None:
+        args.latitude, args.longitude = str(fit["lat"]), str(fit["lon"])
+    if not args.pbf:
+        pbf = regions.local_pbf(name)
+        if not pbf:
+            from .download import download_pbf
+            try:
+                pbf = download_pbf(regions.geofabrik_region(name))
+            except Exception as e:
+                log(f"✗ Could not download the map file for {name}: {e}")
+                return False
+        args.pbf = str(pbf)
+    log(f"✓ {name}: whole state, {args.distance} from the center to the nearest edge")
+    return True
+
 def main(argv: list[str] | None = None) -> int:
     paths.ensure_dirs()
     args = build_parser().parse_args(argv)
+    if args.state and not _apply_state(args, argv):
+        return 1
 
     if args.gui:
         from .gui import main as gui_main

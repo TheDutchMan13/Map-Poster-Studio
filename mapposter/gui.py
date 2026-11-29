@@ -569,20 +569,27 @@ class App(tk.Tk):
     # ----- tab: place
     def _tab_place(self, t) -> None:
         loc = self.frame(t, "Location")
-        self.row(loc, 0, "City", ttk.Entry(loc, textvariable=self.var("city"), width=20))
-        self.row(loc, 1, "Country", ttk.Entry(loc, textvariable=self.var("country")))
+        from . import regions
+        sf0 = ttk.Frame(loc)
+        self.state_cb = ttk.Combobox(sf0, values=regions.state_names(), state="readonly", width=16)
+        self.state_cb.set("pick a state…")
+        self.state_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_state())
+        self.state_cb.pack(side="left", fill="x", expand=True)
+        self.row(loc, 0, "Whole state", sf0, "frames the state and sets up its map file")
+        self.row(loc, 2, "City", ttk.Entry(loc, textvariable=self.var("city"), width=20))
+        self.row(loc, 3, "Country", ttk.Entry(loc, textvariable=self.var("country")))
         ll = ttk.Frame(loc)
         ttk.Entry(ll, textvariable=self.var("lat"), width=8).pack(side="left", fill="x",
                                                                    expand=True)
         ttk.Entry(ll, textvariable=self.var("lon"), width=8).pack(side="left", fill="x",
                                                                    expand=True, padx=(4, 0))
-        self.row(loc, 2, "Lat / Lon", ll)
+        self.row(loc, 4, "Lat / Lon", ll)
         ttk.Button(loc, text="Pick on map…", command=self._map_picker).grid(
-            row=3, column=1, sticky="w", pady=(2, 0))
-        self.row(loc, 4, "Display city", ttk.Entry(loc, textvariable=self.var("display_city")))
-        self.row(loc, 5, "Display country",
+            row=5, column=1, sticky="w", pady=(2, 0))
+        self.row(loc, 6, "Display city", ttk.Entry(loc, textvariable=self.var("display_city")))
+        self.row(loc, 7, "Display country",
                  ttk.Entry(loc, textvariable=self.var("display_country")))
-        self.row(loc, 6, "Country label", ttk.Entry(loc, textvariable=self.var("country_label")))
+        self.row(loc, 8, "Country label", ttk.Entry(loc, textvariable=self.var("country_label")))
 
         area = self.frame(t, "Area")
         af = ttk.Frame(area)
@@ -1111,6 +1118,34 @@ class App(tk.Tk):
         f = filedialog.askopenfilename(filetypes=types)
         if f:
             self.v[key].set(f)
+
+    def _pick_state(self) -> None:
+        """Whole-state poster: fill in the place, the framing and the map file."""
+        from . import regions
+        name = self.state_cb.get()
+        if name not in regions.US_STATES:
+            return
+        try:
+            w, h = float(self.v["width"].get()), float(self.v["height"].get())
+        except ValueError:
+            w, h = 12.0, 16.0
+        fit = regions.fit_state(name, w, h)
+        self.v["city"].set(name)
+        self.v["country"].set("USA")
+        self.v["lat"].set(str(fit["lat"]))
+        self.v["lon"].set(str(fit["lon"]))
+        self.v["distance_mi"].set(f"{fit['radius_m'] / M_PER_MI:.0f}")
+        self.v["region"].set(regions.geofabrik_region(name))
+        pbf = regions.local_pbf(name)
+        self.v["source"].set("pbf")
+        if pbf:
+            self.v["pbf"].set(str(pbf))
+            self._append(f"✓ {name}: the whole state is framed, using {pbf.name}.")
+        else:
+            self.v["pbf"].set("")
+            self._append(f"✓ {name} is framed. Click Download (Map data) to get its map file, "
+                         "then Generate. States are big, so use a local file.")
+        self.status.configure(text=f"{name}: whole state")
 
     def _browse_pbf(self) -> None:
         f = filedialog.askopenfilename(

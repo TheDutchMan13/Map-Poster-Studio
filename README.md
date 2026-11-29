@@ -67,6 +67,25 @@ The whole state is then read from your disk, with no rate limits. Map data is
 also cached, so every theme and every smaller poster of the same spot reuses
 it.
 
+### Whole-state posters
+
+Pick a state under **Place → Whole state** (or `--state Arizona`). The app frames
+the whole state on your paper size, leaves room for the title, and switches to
+the state's map file. If you don't have that file yet, click **Download**
+(Place → Map data) once; from the command line `--state` downloads it for you.
+You can still change the center, radius or file afterwards. All 50 states and DC
+are included. Big states take longer to read (Arizona: about a minute).
+A state that is wider than tall suits a landscape sheet (swap width and height
+under Size, then pick the state again).
+
+## What's new in 1.9
+
+- **Whole-state posters.** Pick a state under Place → Whole state (or
+  `--state Arizona` on the command line). The app frames the whole state on
+  your paper size, leaves room for the title, and sets up the state's map file.
+  All 50 states and DC are included. See "Whole-state posters" above.
+- Posters are unchanged: every theme renders exactly as in 1.8.
+
 ## What's new in 1.8
 
 - A new window design, built from a mockup: a top bar with the place and theme,
